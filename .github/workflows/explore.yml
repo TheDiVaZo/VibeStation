@@ -17,3 +17,9 @@ jobs:
         run: |
           pwd
           ls -la
+      - name: Get repo files
+        uses: actions/checkout@v6
+      - name: Inspect downloaded files
+        run: |
+          pwd
+          ls -la
