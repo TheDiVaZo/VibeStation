@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: vibestation-production
+  cancel-in-progress: false
+
 jobs:
   inspect:
     runs-on: ubuntu-latest
@@ -123,3 +127,27 @@ jobs:
         if: always()
         run: |
           docker compose --env-file .env.example -f compose.yaml down
+  deploy:
+    needs:
+      - inspect
+    if: github.reg == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: deploy
+        shell: bash
+        env:
+          SSH_HOST: ${{ vars.SSH_HOST }}
+          SSH_PORT: ${{ vars.SSH_PORT }}
+          SSH_USER: ${{ vars.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          PRODUCTION_ENV: ${{ secrets.PRODUCTION_ENV }}
+        run: |
+          bash -n ops/deploy.sh
+          bash ops/deploy.sh
