@@ -98,7 +98,7 @@ services:
       TRUST_PROXY: "0"
       SESSION_COOKIE_SECURE: "${SESSION_COOKIE_SECURE:-true}"
 
-      ENDPOINTS: custom
+      ENDPOINTS: "agents,custom"
       SEARCH: "false"
       USE_REDIS: "false"
       USE_REDIS_STREAMS: "false"

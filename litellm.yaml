@@ -1,5 +1,5 @@
 model_list:
-  - model_name: vibe-main
+  - model_name: gemini-4-neon
     litellm_params:
       model: gemini/gemini-4-neon
       api_key: os.environ/GEMINI_API_KEY

@@ -13,4 +13,4 @@ endpoints:
         fetch: false
 
       titleConvo: false
-      modelDisplayLabel: "Gemini Neon"
+      modelDisplayLabel: "Vibe Bot"
