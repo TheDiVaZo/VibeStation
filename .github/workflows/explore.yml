@@ -23,3 +23,7 @@ jobs:
         run: |
           pwd
           ls -la
+      - name: Check docker workflow
+        run: |
+          docker compose version
+          docker compose -f compose.yaml config --quiet
