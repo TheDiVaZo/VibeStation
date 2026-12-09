@@ -13,11 +13,53 @@ jobs:
   inspect:
     runs-on: ubuntu-latest
 
+    env:
+      LITELLM_MASTER_KEY: sk-ci-only-not-for-production-1234567890
+
     steps:
       - name: Get repo files
         uses: actions/checkout@v6
-      - name: Compose Check
+
+      - name: Validate configuration
         run: |
-          docker compose version
-          docker compose --env-file .env.example -f compose.yaml config --quiet
           test -f litellm.yaml
+          docker compose --env-file .env.example -f compose.yaml config --quiet
+
+      - name: Download LiteLLM image
+        run: |
+          docker compose --env-file .env.example -f compose.yaml pull litellm
+
+      - name: Start LiteLLM
+        run: |
+          docker compose --env-file .env.example -f compose.yaml up -d litellm
+
+      - name: Wait for LiteLLM readiness
+        run: |
+          curl --fail --silent --show-error \
+            --retry 60 \
+            --retry-all-errors \
+            --retry-delay 2 \
+            --retry-max-time 120 \
+            --max-time 5 \
+            http://127.0.0.1:4000/health/readiness
+
+      - name: Check configured model
+        run: |
+          curl --fail --silent --show-error \
+            --max-time 10 \
+            --header "Authorization: Bearer $LITELLM_MASTER_KEY" \
+            --output "$RUNNER_TEMP/litellm-models.json" \
+            http://127.0.0.1:4000/v1/models
+
+          jq -e '.data | any(.id == "vibe-main")' \
+            "$RUNNER_TEMP/litellm-models.json"
+
+      - name: Show logs on failure
+        if: failure()
+        run: |
+          docker compose --env-file .env.example -f compose.yaml logs --no-color --tail=100 litellm
+
+      - name: Stop temporary containers
+        if: always()
+        run: |
+          docker compose --env-file .env.example -f compose.yaml down

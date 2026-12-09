@@ -6,3 +6,6 @@ services:
     command: ["--config", "/app/litellm.yaml"]
     environment:
       GEMINI_API_KEY: "${GEMINI_API_KEY:?GEMINI_API_KEY must be set}"
+      LITELLM_MASTER_KEY: "${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY must be set}"
+    ports:
+      - "127.0.0.1:4000:4000"
