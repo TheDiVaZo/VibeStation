@@ -15,5 +15,5 @@ jobs:
         run: echo "Workflow started"
       - name: print current folder
         run: |
-          pws
+          pwd
           ls -la
