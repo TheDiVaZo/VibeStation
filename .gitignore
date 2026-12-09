@@ -1,2 +1,6 @@
 /.venv/
 /.idea/
+/.env
+/.env.*
+!/.env.example
+/backups/
