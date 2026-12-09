@@ -27,6 +27,7 @@ jobs:
           test -f librechat.yaml
           test -f mongo-init.js
           docker compose --env-file .env.example -f compose.yaml config --quiet
+          docker compose --env-file .env.example -f compose.yaml -f compose.prod.yaml config --quiet
 
       - name: Download images
         run: |

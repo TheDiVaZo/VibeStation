@@ -1,0 +1,7 @@
+vibe-chat.thedivazo.dev {
+    reverse_proxy librechat:3080
+}
+
+vibe-station.thedivazo.dev {
+    reverse_proxy litellm:4000
+}
