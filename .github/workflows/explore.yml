@@ -1,7 +1,10 @@
-name: Explore GitHub Actions
+name: Validate Configuration
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - master
 
 permissions:
   contents: read
@@ -11,19 +14,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Say hello
-        run: echo "Workflow started"
-      - name: print current folder
-        run: |
-          pwd
-          ls -la
       - name: Get repo files
         uses: actions/checkout@v6
-      - name: Inspect downloaded files
-        run: |
-          pwd
-          ls -la
-      - name: Check docker workflow
+      - name: Compose Check
         run: |
           docker compose version
           docker compose -f compose.yaml config --quiet
