@@ -1,11 +1,136 @@
+name: vibestation
+
 services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_USER: litellm
+      POSTGRES_DB: litellm
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test:
+        - CMD
+        - pg_isready
+        - -h
+        - "127.0.0.1"
+        - -U
+        - litellm
+        - -d
+        - litellm
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
   litellm:
     image: ghcr.io/berriai/litellm:v1.113.0
+    restart: unless-stopped
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
     volumes:
       - ./litellm.yaml:/app/litellm.yaml:ro
+
     command: ["--config", "/app/litellm.yaml"]
+
     environment:
-      GEMINI_API_KEY: "${GEMINI_API_KEY:?GEMINI_API_KEY must be set}"
-      LITELLM_MASTER_KEY: "${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY must be set}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:?Set GEMINI_API_KEY}"
+      LITELLM_MASTER_KEY: "${LITELLM_MASTER_KEY:?Set LITELLM_MASTER_KEY}"
+      LITELLM_SALT_KEY: "${LITELLM_SALT_KEY:?Set LITELLM_SALT_KEY}"
+      DATABASE_URL: "postgresql://litellm:${POSTGRES_PASSWORD}@postgres:5432/litellm"
+
     ports:
       - "127.0.0.1:4000:4000"
+
+  mongodb:
+    image: mongo:8.0.20
+    restart: unless-stopped
+
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: "${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD}"
+      MONGO_APP_PASSWORD: "${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD}"
+
+    volumes:
+      - mongodb_data:/data/db
+      - ./mongo-init.js:/docker-entrypoint-initdb.d/10-librechat.js:ro
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --host 127.0.0.1
+          --username librechat
+          --password "$$MONGO_APP_PASSWORD"
+          --authenticationDatabase LibreChat
+          --eval "quit(db.adminCommand('ping').ok ? 0 : 1)"
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  librechat:
+    image: ghcr.io/librechat-ai/librechat:v0.8.9
+    restart: unless-stopped
+
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      litellm:
+        condition: service_started
+
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "3080"
+      NODE_ENV: production
+
+      MONGO_URI: "mongodb://librechat:${MONGO_APP_PASSWORD}@mongodb:27017/LibreChat?authSource=LibreChat"
+
+      DOMAIN_CLIENT: "${CHAT_URL:-http://localhost:3080}"
+      DOMAIN_SERVER: "${CHAT_URL:-http://localhost:3080}"
+      TRUST_PROXY: "0"
+      SESSION_COOKIE_SECURE: "${SESSION_COOKIE_SECURE:-true}"
+
+      ENDPOINTS: custom
+      SEARCH: "false"
+      USE_REDIS: "false"
+      USE_REDIS_STREAMS: "false"
+
+      ALLOW_EMAIL_LOGIN: "true"
+      ALLOW_REGISTRATION: "false"
+      ALLOW_SOCIAL_LOGIN: "false"
+      ALLOW_SOCIAL_REGISTRATION: "false"
+      ALLOW_PASSWORD_RESET: "false"
+
+      CREDS_KEY: "${CREDS_KEY:?Set CREDS_KEY}"
+      CREDS_IV: "${CREDS_IV:?Set CREDS_IV}"
+      JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET}"
+      JWT_REFRESH_SECRET: "${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET}"
+
+      DEBUG_LOGGING: "false"
+      DEBUG_CONSOLE: "false"
+
+    volumes:
+      - ./librechat.yaml:/app/librechat.yaml:ro
+      - librechat_uploads:/app/uploads
+      - librechat_images:/app/client/public/images
+      - librechat_logs:/app/logs
+      - librechat_data:/app/data
+
+    ports:
+      - "127.0.0.1:3080:3080"
+
+volumes:
+  postgres_data:
+  mongodb_data:
+  librechat_uploads:
+  librechat_images:
+  librechat_logs:
+  librechat_data:

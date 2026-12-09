@@ -1,0 +1,16 @@
+version: 1.3.19
+cache: true
+
+endpoints:
+  custom:
+    - name: "ViteStation"
+      apiKey: "user_provided"
+      baseURL: "http://litellm:4000/v1"
+
+      models:
+        default:
+          - vibe-main
+        fetch: false
+
+      titleConvo: false
+      modelDisplayLabel: "Gemini Neon"

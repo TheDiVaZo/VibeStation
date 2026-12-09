@@ -1,4 +1,4 @@
-name: Validate Configuration
+name: Validate and test VibeStation
 
 on:
   workflow_dispatch:
@@ -12,6 +12,7 @@ permissions:
 jobs:
   inspect:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     env:
       LITELLM_MASTER_KEY: sk-ci-only-not-for-production-1234567890
@@ -23,41 +24,99 @@ jobs:
       - name: Validate configuration
         run: |
           test -f litellm.yaml
+          test -f librechat.yaml
+          test -f mongo-init.js
           docker compose --env-file .env.example -f compose.yaml config --quiet
 
-      - name: Download LiteLLM image
+      - name: Download images
         run: |
-          docker compose --env-file .env.example -f compose.yaml pull litellm
+          docker compose --env-file .env.example -f compose.yaml pull
 
-      - name: Start LiteLLM
+      - name: Start stack
         run: |
-          docker compose --env-file .env.example -f compose.yaml up -d litellm
+          docker compose --env-file .env.example -f compose.yaml up -d
 
-      - name: Wait for LiteLLM readiness
+      - name: Check LiteLLM and PostgreSQL
         run: |
           curl --fail --silent --show-error \
-            --retry 60 \
+            --retry 150 \
             --retry-all-errors \
             --retry-delay 2 \
-            --retry-max-time 120 \
+            --retry-max-time 300 \
             --max-time 5 \
+            --output "$RUNNER_TEMP/litellm-health.json" \
             http://127.0.0.1:4000/health/readiness
 
-      - name: Check configured model
+          jq -e '.status == "healthy" and .db == "connected"' \
+            "$RUNNER_TEMP/litellm-health.json"
+
+      - name: Check LibreChat
         run: |
           curl --fail --silent --show-error \
-            --max-time 10 \
-            --header "Authorization: Bearer $LITELLM_MASTER_KEY" \
-            --output "$RUNNER_TEMP/litellm-models.json" \
-            http://127.0.0.1:4000/v1/models
+            --retry 150 \
+            --retry-all-errors \
+            --retry-delay 2 \
+            --retry-max-time 300 \
+            --max-time 5 \
+            http://127.0.0.1:3080/readyz
 
-          jq -e '.data | any(.id == "vibe-main")' \
-            "$RUNNER_TEMP/litellm-models.json"
+          curl --fail --silent --show-error \
+            --max-time 15 \
+            --output "$RUNNER_TEMP/librechat.html" \
+            http://127.0.0.1:3080/
+
+          test -s "$RUNNER_TEMP/librechat.html"
+
+      - name: Check personal key from LibreChat container
+        run: |
+          curl --fail-with-body --silent --show-error \
+            --max-time 20 \
+            --header "Authorization: Bearer $LITELLM_MASTER_KEY" \
+            --header "Content-Type: application/json" \
+            --data '{"key_alias":"ci-librechat","key_type":"llm_api","models":["vibe-main"],"duration":"1h"}' \
+            --output "$RUNNER_TEMP/litellm-key.json" \
+            http://127.0.0.1:4000/key/generate
+
+          vibe_test_key="$(jq -er '.key | select(type == "string" and startswith("sk-"))' "$RUNNER_TEMP/litellm-key.json")"
+
+          printf '::add-mask::%s\n' "$vibe_test_key"
+
+          docker compose --env-file .env.example -f compose.yaml \
+            exec -T -e VIBE_TEST_KEY="$vibe_test_key" librechat \
+            node -e '
+              (async () => {
+                const response = await fetch(
+                  "http://litellm:4000/v1/models",
+                  {
+                    headers: {
+                      Authorization: "Bearer " + process.env.VIBE_TEST_KEY
+                    },
+                    signal: AbortSignal.timeout(10000)
+                  }
+                );
+
+                if (!response.ok) {
+                  throw new Error("LiteLLM returned HTTP " + response.status);
+                }
+
+                const body = await response.json();
+
+                if (!body.data.some(model => model.id === "vibe-main")) {
+                  throw new Error("vibe-main is missing");
+                }
+
+                console.log("LibreChat container -> LiteLLM: OK");
+              })().catch(error => {
+                console.error(error.message);
+                process.exit(1);
+              });
+            '
 
       - name: Show logs on failure
         if: failure()
         run: |
-          docker compose --env-file .env.example -f compose.yaml logs --no-color --tail=100 litellm
+          docker compose --env-file .env.example -f compose.yaml ps -a
+          docker compose --env-file .env.example -f compose.yaml logs --no-color --tail=100
 
       - name: Stop temporary containers
         if: always()
