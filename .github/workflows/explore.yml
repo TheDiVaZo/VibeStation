@@ -130,7 +130,7 @@ jobs:
   deploy:
     needs:
       - inspect
-    if: github.reg == 'refs/heads/master'
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 20
