@@ -3,7 +3,7 @@ cache: true
 
 endpoints:
   custom:
-    - name: "ViteStation"
+    - name: "VibeStation"
       apiKey: "user_provided"
       baseURL: "http://litellm:4000/v1"
 
