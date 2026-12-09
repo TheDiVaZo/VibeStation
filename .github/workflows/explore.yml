@@ -1,0 +1,19 @@
+name: Explore GitHub Actions
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Say hello
+        run: echo "Workflow started"
+      - name: print current folder
+        run: |
+          pws
+          ls -la
