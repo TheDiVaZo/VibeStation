@@ -1,4 +1,10 @@
 services:
+  librechat:
+    environment:
+      DOMAIN_CLIENT: "https://vibe-chat.thedivazo.dev"
+      DOMAIN_SERVER: "https://vibe-chat.thedivazo.dev"
+      TRUST_PROXY: "1"
+      SESSION_COOKIE_SECURE: "true"
   caddy:
     image: caddy:2.11.9-alpine
     restart: unless-stopped
