@@ -19,5 +19,5 @@ jobs:
       - name: Compose Check
         run: |
           docker compose version
-          docker compose -f compose.yaml config --quiet
+          docker compose --env-file .env.example -f compose.yaml config --quiet
           test -f litellm.yaml

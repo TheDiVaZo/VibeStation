@@ -4,3 +4,5 @@ services:
     volumes:
       - ./litellm.yaml:/app/litellm.yaml:ro
     command: ["--config", "/app/litellm.yaml"]
+    environment:
+      GEMINI_API_KEY: "${GEMINI_API_KEY:?GEMINI_API_KEY must be set}"
