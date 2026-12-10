@@ -38,7 +38,7 @@ release_dir="/opt/vibestation/releases/${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_R
 ssh_vps "install -d -m 700 '$release_dir'"
 
 tar -czf - \
-  compose.yaml compose.prod.yaml litellm.yaml librechat.yaml mongo-init.js conf \
+  compose.yaml compose.prod.yaml litellm.yaml librechat.yaml mongo-init.js conf ops/create-vibe-user.py \
   -C "$ssh_tmp_dir" .env |
   ssh_vps "tar -xzf - --no-same-owner --same-permissions -C '$release_dir'"
 

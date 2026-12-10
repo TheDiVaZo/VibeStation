@@ -78,7 +78,7 @@ jobs:
             --max-time 20 \
             --header "Authorization: Bearer $LITELLM_MASTER_KEY" \
             --header "Content-Type: application/json" \
-            --data '{"key_alias":"ci-librechat","key_type":"llm_api","models":["vibe-main"],"duration":"1h"}' \
+            --data '{"key_alias":"ci-librechat","key_type":"llm_api","models":["gemini-4-neon"],"duration":"1h"}' \
             --output "$RUNNER_TEMP/litellm-key.json" \
             http://127.0.0.1:4000/key/generate
 
@@ -106,8 +106,8 @@ jobs:
 
                 const body = await response.json();
 
-                if (!body.data.some(model => model.id === "vibe-main")) {
-                  throw new Error("vibe-main is missing");
+                if (!body.data.some(model => model.id === "gemini-4-neon")) {
+                  throw new Error("gemini-4-neon is missing");
                 }
 
                 console.log("LibreChat container -> LiteLLM: OK");
